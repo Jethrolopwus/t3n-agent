@@ -1,0 +1,46 @@
+/// z-enterprise-doc-agent WIT world — Secure Document Processing Agent
+///
+/// Processes enterprise documents (contracts, invoices, HR docs) inside
+/// a confidential-compute TEE enclave. Sensitive data never leaves the enclave.
+///
+/// Host capabilities used:
+///   - tenant-context: read tenant DID to build KV map paths
+///   - logging:        structured log lines inside the enclave
+///   - kv-store:       read secrets (OpenAI key), write processed results
+///   - http:           call OpenAI API for analysis/summarization
+///
+/// The OpenAI API key is stored in the z:<tid>:secrets KV map under the
+/// key `openai_api_key`, seeded by the tenant SDK before first use.
+
+package z:enterprise-doc-agent@0.1.0;
+
+world enterprise-doc-agent {
+  import host:tenant/tenant-context@1.0.0;
+  import host:interfaces/logging@2.1.0;
+  import host:interfaces/kv-store@2.1.0;
+  import host:interfaces/http@2.1.0;           // OpenAI calls (no user PII passed directly)
+
+  export contracts;
+}
+
+interface contracts {
+  /// Uniform 3-field envelope used by every node-callable contract.
+  ///   input        — JSON arguments for this function, as bytes
+  ///   user-profile — None for tenant contracts
+  ///   context      — node-minted DynamicContext (trusted), as bytes
+  record generic-input {
+    input:        option<list<u8>>,
+    user-profile: option<list<u8>>,
+    context:      option<list<u8>>,
+  }
+
+  /// Analyze a document: extract entities, classify type, flag risk clauses.
+  /// Input JSON: { document_text: string, analysis_type: string, extract_entities: bool, redact_pii: bool }
+  /// Output JSON: { document_type, entities, risk_flags, redacted_text, word_count }
+  analyze-document: func(req: generic-input) -> result<list<u8>, string>;
+
+  /// Summarize a document into a concise structured output.
+  /// Input JSON: { document_text: string, max_length: u32, format: string }
+  /// Output JSON: { summary, key_points, action_items, word_count }
+  summarize-document: func(req: generic-input) -> result<list<u8>, string>;
+}

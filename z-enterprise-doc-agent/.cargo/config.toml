@@ -1,0 +1,5 @@
+# Default build target for this crate — produces a WASM component.
+# Run `cargo build --release` and the output lands at:
+#   target/wasm32-wasip2/release/z_enterprise_doc_agent.wasm
+[build]
+target = "wasm32-wasip2"
